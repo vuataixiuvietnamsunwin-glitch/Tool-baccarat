@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Baccarat Compact - UNETI</title>
+    <style>
+        :root {
+            --bg-color: #0b0f1a;
+            --card-bg: #161e2d;
+            --gold: #f59e0b;
+            --blue: #3b82f6;
+            --red: #ef4444;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: white;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden; /* Chặn cuộn trang */
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Phần hiển thị số đã nhập - Thu nhỏ lại */
+        .display-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .input-box {
+            background: #000;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .input-box.active { border-color: var(--gold); background: #1e1b4b; }
+        .label { font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px; }
+        .val { font-size: 18px; font-weight: bold; color: var(--gold); }
+
+        /* Chia đôi màn hình: Phím bên trái, Kết quả bên phải */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 10px;
+            flex-grow: 1;
+        }
+
+        /* Bàn phím nhỏ gọn */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+
+        .key {
+            background: var(--card-bg);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            height: 50px;
+            touch-action: manipulation;
+        }
+
+        .key:active { background: #334155; }
+        .key.clear { background: #450a0a; font-size: 12px; grid-column: span 2; }
+
+        /* Bảng kết quả bên phải */
+        .result-panel {
+            background: #1e293b;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            border: 1px solid #475569;
+        }
+
+        .res-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 4px;
+        }
+
+        .res-row span:last-child { color: var(--gold); font-weight: bold; }
+
+        .decision-box {
+            margin-top: 10px;
+            text-align: center;
+            padding: 15px 5px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 900;
+            line-height: 1.2;
+        }
+
+        .is-player { background: var(--blue); color: white; box-shadow: 0 0 15px rgba(59,130,246,0.5); }
+        .is-banker { background: var(--red); color: white; box-shadow: 0 0 15px rgba(239,68,68,0.5); }
+        .is-none { background: #0f172a; color: #475569; border: 1px dashed #334155; }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="display-grid">
+        <div id="box-x" class="input-box active" onclick="setTarget('x')">
+            <span class="label">Đổi nhịp</span>
+            <span id="view-x" class="val">-</span>
+        </div>
+        <div id="box-p" class="input-box" onclick="setTarget('p')">
+            <span class="label">Điểm Con</span>
+            <span id="view-p" class="val">-</span>
+        </div>
+        <div id="box-b" class="input-box" onclick="setTarget('b')">
+            <span class="label">Điểm Cái</span>
+            <span id="view-b" class="val">-</span>
+        </div>
+    </div>
+
+    <div class="main-layout">
+        <div class="keypad">
+            <div class="key" onclick="num(1)">1</div>
+            <div class="key" onclick="num(2)">2</div>
+            <div class="key" onclick="num(3)">3</div>
+            <div class="key" onclick="num(4)">4</div>
+            <div class="key" onclick="num(5)">5</div>
+            <div class="key" onclick="num(6)">6</div>
+            <div class="key" onclick="num(7)">7</div>
+            <div class="key" onclick="num(8)">8</div>
+            <div class="key" onclick="num(9)">9</div>
+            <div class="key" onclick="num(0)">0</div>
+            <div class="key clear" onclick="reset()">RESET</div>
+        </div>
+
+        <div class="result-panel">
+            <div class="res-row"><span>Biến x:</span><span id="out-x">?</span></div>
+            <div class="res-row"><span>d1:</span><span id="out-d1">?</span></div>
+            <div class="res-row"><span>d2:</span><span id="out-d2">?</span></div>
+            <div class="res-row"><span>Tổng S:</span><span id="out-s">?</span></div>
+            
+            <div id="decision" class="decision-box is-none">
+                CHỜ NHẬP...
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let target = 'x';
+    let vals = { x: null, p: null, b: null };
+
+    function setTarget(t) {
+        target = t;
+        document.querySelectorAll('.input-box').forEach(b => b.classList.remove('active'));
+        document.getElementById('box-' + t).classList.add('active');
+    }
+
+    function num(n) {
+        vals[target] = n;
+        document.getElementById('view-' + target).innerText = n;
+        
+        // Auto jump
+        if (target === 'x') setTarget('p');
+        else if (target === 'p') setTarget('b');
+        
+        calc();
+    }
+
+    function reset() {
+        vals = { x: null, p: null, b: null };
+        ['x','p','b'].forEach(k => document.getElementById('view-'+k).innerText = '-');
+        document.getElementById('decision').innerText = "CHỜ NHẬP...";
+        document.getElementById('decision').className = "decision-box is-none";
+        document.querySelectorAll('span[id^="out-"]').forEach(s => s.innerText = '?');
+        setTarget('x');
+    }
+
+    function calc() {
+        if (vals.x === null || vals.p === null || vals.b === null) return;
+
+        let x_fix = vals.x === 0 ? 8 : (vals.x === 1 ? 5 : vals.x);
+        let d1 = (vals.p * vals.b + vals.p + vals.b) % 10;
+        let d2 = (Math.pow(vals.p, 2) + 3 * vals.b + 1) % 10;
+        let s = (x_fix * d1) + d2;
+
+        document.getElementById('out-x').innerText = x_fix;
+        document.getElementById('out-d1').innerText = d1;
+        document.getElementById('out-d2').innerText = d2;
+        document.getElementById('out-s').innerText = s;
+
+        const d = document.getElementById('decision');
+        if (s % 2 === 0) {
+            d.innerText = "VÀO CON\n(PLAYER)";
+            d.className = "decision-box is-player";
+        } else {
+            d.innerText = "VÀO CÁI\n(BANKER)";
+            d.className = "decision-box is-banker";
+        }
+    }
+</script>
+
+</body>
+</html>
